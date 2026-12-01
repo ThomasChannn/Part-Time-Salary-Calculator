@@ -18,6 +18,9 @@
             --modal-bg: #fff;
             --dim-text: #777;
             --today-bg: rgba(76, 175, 80, 0.1); 
+            --day-note-bg: #fff8e1;
+            --day-note-text: #795548;
+            --day-note-border: #ffe082;
         }
         
         /* 黑夜模式變數 */
@@ -32,6 +35,9 @@
             --modal-bg: #222;
             --dim-text: #aaa;
             --today-bg: rgba(76, 175, 80, 0.2); 
+            --day-note-bg: #332b00;
+            --day-note-text: #ffe082;
+            --day-note-border: #665500;
         }
 
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 15px; transition: background-color 0.3s, color 0.3s; }
@@ -42,11 +48,11 @@
         .header-top h1, .header-top h2 { margin: 0; color: var(--primary); }
         .theme-toggle { background: #555; margin: 0; }
         
-        h1, h2, h3 { color: var(--primary); }
+        h1, h2, h3, h4 { color: var(--primary); }
         button { background: var(--primary); color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 14px; margin: 5px 0; }
         button:hover { opacity: 0.9; }
         button:disabled { opacity: 0.5; cursor: not-allowed; }
-        input, select { padding: 10px; margin: 5px 0 15px 0; border: 1px solid var(--border-color); border-radius: 4px; width: 100%; box-sizing: border-box; background: var(--input-bg); color: var(--text); color-scheme: light dark; font-size: 16px; }
+        input, select, textarea { padding: 10px; margin: 5px 0 12px 0; border: 1px solid var(--border-color); border-radius: 4px; width: 100%; box-sizing: border-box; background: var(--input-bg); color: var(--text); color-scheme: light dark; font-size: 16px; font-family: inherit; }
         hr { border: 0; border-top: 1px solid var(--border-color); margin: 20px 0; }
         
         /* Screens & Tabs */
@@ -64,7 +70,7 @@
         .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; }
         .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
         .day-name { text-align: center; font-weight: bold; padding: 10px 0; background: var(--table-head); border-radius: 4px; font-size: 14px; }
-        .day-cell { border: 1px solid var(--border-color); min-height: 90px; padding: 5px; cursor: pointer; background: var(--container-bg); border-radius: 4px; overflow: hidden; word-wrap: break-word; position: relative; }
+        .day-cell { border: 1px solid var(--border-color); min-height: 95px; padding: 5px; cursor: pointer; background: var(--container-bg); border-radius: 4px; overflow: hidden; word-wrap: break-word; position: relative; }
         .day-cell.empty-cell { background: var(--table-head); border: none; cursor: default; }
         .day-cell:not(.empty-cell):hover { background: var(--hover-bg); }
         
@@ -74,13 +80,30 @@
         .today-cell { border: 2px solid var(--primary) !important; background-color: var(--today-bg) !important; }
         .today-date { background-color: var(--primary); color: white !important; border-radius: 50%; width: 24px; height: 24px; line-height: 24px; text-align: center; }
 
-        .work-badge { padding: 4px; border-radius: 3px; font-size: 12px; color: white; margin-bottom: 3px; display: block; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); line-height: 1.25; word-break: break-word; }
+        /* 獨立當日記事標籤 */
+        .day-note-badge { 
+            background: var(--day-note-bg); 
+            color: var(--day-note-text); 
+            border: 1px solid var(--day-note-border);
+            padding: 3px 4px; 
+            border-radius: 3px; 
+            font-size: 11px; 
+            margin-bottom: 4px; 
+            display: block; 
+            line-height: 1.25; 
+            word-break: break-word; 
+        }
+
+        /* 工作色塊 */
+        .work-badge { padding: 4px; border-radius: 3px; font-size: 12px; margin-bottom: 3px; display: block; line-height: 1.25; word-break: break-word; }
         .badge-note { display: block; font-size: 11px; margin-top: 2px; padding-top: 2px; border-top: 1px dashed rgba(255,255,255,0.45); opacity: 0.95; }
         
         /* Modals */
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 100; padding: 15px; box-sizing: border-box; }
-        .modal-content { background: var(--modal-bg); padding: 20px; border-radius: 8px; width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto; color: var(--text); }
+        .modal-content { background: var(--modal-bg); padding: 20px; border-radius: 8px; width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; color: var(--text); }
         .close-btn { float: right; cursor: pointer; font-size: 28px; font-weight: bold; line-height: 1; margin-top: -5px; }
+        .modal-section { border: 1px solid var(--border-color); padding: 12px; border-radius: 6px; margin-bottom: 15px; background: var(--container-bg); }
+        .modal-section h4 { margin: 0 0 10px 0; font-size: 15px; }
         
         /* Lists & Tables */
         .job-list { list-style: none; padding: 0; }
@@ -102,8 +125,8 @@
         .detail-table th { background: transparent; font-weight: 600; color: var(--dim-text); }
         .detail-table tr:last-child td { border-bottom: none; }
 
-        .flex-buttons { display: flex; gap: 5px; width: 100%; }
-        .flex-buttons button { flex: 1; }
+        .flex-buttons { display: flex; gap: 6px; width: 100%; }
+        .flex-buttons button { flex: 1; margin: 0; }
 
         /* Mobile Media Queries */
         @media (max-width: 600px) {
@@ -113,9 +136,10 @@
             .theme-toggle { width: 100%; padding: 12px; }
             .calendar-grid { gap: 2px; }
             .day-name { padding: 5px 0; font-size: 12px; }
-            .day-cell { min-height: 75px; padding: 2px; }
+            .day-cell { min-height: 80px; padding: 2px; }
             .day-date { font-size: 12px; margin-bottom: 2px; }
             .today-date { width: 20px; height: 20px; line-height: 20px; }
+            .day-note-badge { font-size: 9px; padding: 2px; margin-bottom: 2px; }
             .work-badge { font-size: 10px; padding: 2px; transform: scale(0.95); transform-origin: left top; margin-bottom: 1px; }
             .badge-note { font-size: 9px; }
             .job-item { flex-direction: column; align-items: flex-start; }
@@ -221,31 +245,55 @@
     </div>
 </div>
 
-<!-- 單日紀錄 Modal -->
+<!-- 單日紀錄 Modal（包含獨立當日記事 + 工作排班） -->
 <div id="day-modal" class="modal">
     <div class="modal-content">
         <span class="close-btn" onclick="closeModal('day-modal')">&times;</span>
-        <h3 id="modal-date-title" style="margin-top:0;">新增/編輯紀錄</h3>
+        <h3 id="modal-date-title" style="margin-top:0;">日期詳情</h3>
         <input type="hidden" id="record-date">
         
-        <label>選擇工作:</label>
-        <select id="record-job"></select>
-        
-        <label>開始時間:</label>
-        <input type="time" id="record-start">
-        
-        <label>結束時間:</label>
-        <input type="time" id="record-end">
-        
-        <label>特別津貼 ($):</label>
-        <input type="number" id="record-allowance" value="0">
+        <!-- 區塊 1：獨立當日記事（與工作無關） -->
+        <div class="modal-section">
+            <h4>📌 當日記事 / 備忘 (與工作無關)</h4>
+            <textarea id="day-general-note" rows="2" placeholder="例如：放假、睇牙醫、去旅行、考試..."></textarea>
+            <div class="flex-buttons">
+                <button onclick="saveDayNote()" style="background: #ff9800;">儲存記事</button>
+                <button onclick="deleteDayNote()" style="background: #777;">清除記事</button>
+            </div>
+        </div>
 
-        <label>備註 (顯示於月曆，選填):</label>
-        <input type="text" id="record-note" placeholder="例如：T1 / 夜更 / 頂更">
-        
-        <div class="flex-buttons" style="margin-top: 10px;">
-            <button onclick="saveRecord()">儲存</button>
-            <button onclick="deleteRecord()" style="background: #f44336;">刪除紀錄</button>
+        <!-- 區塊 2：工作排班紀錄 -->
+        <div class="modal-section" id="job-record-section" style="margin-bottom:0;">
+            <h4>💼 工作排班紀錄</h4>
+            <div id="no-job-warning" style="display:none; color:var(--dim-text); font-size:13px;">
+                尚未建立任何工作，請先到「工作設定」新增工作後再排班。
+            </div>
+            <div id="job-record-fields">
+                <label>選擇工作:</label>
+                <select id="record-job" onchange="onRecordJobChange()"></select>
+                
+                <div style="display:flex; gap:10px;">
+                    <div style="flex:1;">
+                        <label>開始時間:</label>
+                        <input type="time" id="record-start">
+                    </div>
+                    <div style="flex:1;">
+                        <label>結束時間:</label>
+                        <input type="time" id="record-end">
+                    </div>
+                </div>
+                
+                <label>特別津貼 ($):</label>
+                <input type="number" id="record-allowance" value="0">
+
+                <label>工作備註 (選填):</label>
+                <input type="text" id="record-note" placeholder="例如：T1 / 夜更 / 頂更">
+                
+                <div class="flex-buttons" style="margin-top: 5px;">
+                    <button onclick="saveRecord()">儲存工作</button>
+                    <button onclick="deleteRecord()" style="background: #f44336;">刪除此工作</button>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -284,7 +332,7 @@
         <label>特別津貼 ($):</label>
         <input type="number" id="batch-allowance" value="0">
 
-        <label>備註 (顯示於月曆，選填):</label>
+        <label>工作備註 (選填):</label>
         <input type="text" id="batch-note" placeholder="例如：T1 / 夜更">
         
         <button onclick="saveBatchRecords()" style="margin-top: 10px; width: 100%;">套用至所選日子</button>
@@ -298,13 +346,13 @@
     let appData = {
         sheetName: "我的兼職計算表",
         jobs: [], 
-        records: {} 
+        records: {},
+        dayNotes: {} // 獨立存放每日記事 { "2026-12-05": "放假去旅行" }
     };
     
     let currentDate = new Date();
     let selectedBatchDates = [];
 
-    // 防止輸入特殊符號影響 HTML 顯示
     function escapeHTML(str) {
         if (!str) return "";
         return String(str)
@@ -315,17 +363,23 @@
             .replace(/'/g, "&#039;");
     }
 
+    // 自動計算高對比字體顏色，避免與底色撞色
     function getContrastTextColor(hexColor) {
         if (!hexColor || !hexColor.startsWith('#')) return '#ffffff';
         const hex = hexColor.replace('#', '');
         const r = parseInt(hex.substring(0, 2), 16);
         const g = parseInt(hex.substring(2, 4), 16);
         const b = parseInt(hex.substring(4, 6), 16);
-        // 標準 YIQ 亮度公式
         const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
         return (yiq >= 145) ? '#1a1a1a' : '#ffffff';
     }
-    
+
+    function ensureDataStructure() {
+        if (!appData.jobs) appData.jobs = [];
+        if (!appData.records) appData.records = {};
+        if (!appData.dayNotes) appData.dayNotes = {};
+    }
+
     window.onload = () => {
         if (localStorage.getItem('partTimeData')) {
             document.getElementById('btn-load-local').style.display = 'block';
@@ -378,6 +432,7 @@
             if (cloudData.error) throw new Error(cloudData.error);
             
             appData = cloudData;
+            ensureDataStructure();
             saveToLocal();
             if (isFromStartScreen) enterApp();
             else updateUI();
@@ -408,7 +463,7 @@
 
     function startNew() {
         if(confirm("確定要開啟新計算表嗎？這將會清除目前的本地紀錄。")) {
-            appData = { sheetName: "我的兼職計算表", jobs: [], records: {} };
+            appData = { sheetName: "我的兼職計算表", jobs: [], records: {}, dayNotes: {} };
             saveToLocal();
             enterApp();
         }
@@ -418,6 +473,7 @@
         const data = localStorage.getItem('partTimeData');
         if(data) {
             appData = JSON.parse(data);
+            ensureDataStructure();
             enterApp();
         }
     }
@@ -553,6 +609,7 @@
         for(let day = 1; day <= daysInMonth; day++) {
             const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
             const records = appData.records[dateStr] || [];
+            const dayNote = (appData.dayNotes && appData.dayNotes[dateStr]) ? appData.dayNotes[dateStr].trim() : '';
             
             let isToday = (isCurrentMonthView && day === realToday.getDate());
             let cellClass = isToday ? "day-cell today-cell" : "day-cell";
@@ -561,12 +618,17 @@
             let html = `<div class="${cellClass}" onclick="openDayModal('${dateStr}')">
                         <div class="${dateClass}">${day}</div>`;
             
+            // 顯示獨立當日記事（與工作無關）
+            if (dayNote) {
+                html += `<span class="day-note-badge">📌 ${escapeHTML(dayNote)}</span>`;
+            }
+            
+            // 顯示工作紀錄
             records.forEach((rec) => {
                 const job = appData.jobs.find(j => j.id === rec.jobId);
                 const color = job ? job.color : '#999999';
                 const name = job ? job.name : '(已刪除)';
                 
-                // 自動計算最適合嘅字體顏色
                 const textColor = getContrastTextColor(color);
                 const isDarkText = (textColor === '#1a1a1a');
                 const shadowStyle = isDarkText ? 'none' : '1px 1px 2px rgba(0,0,0,0.5)';
@@ -575,7 +637,6 @@
                 const noteHtml = (rec.note && rec.note.trim()) 
                     ? `<span class="badge-note" style="border-top-color:${borderStyle};">📝 ${escapeHTML(rec.note.trim())}</span>` 
                     : '';
-                    
                 html += `<span class="work-badge" style="background:${color}; color:${textColor}; text-shadow:${shadowStyle};">${escapeHTML(name)}<br>${rec.start}-${rec.end}${noteHtml}</span>`;
             });
             
@@ -585,10 +646,22 @@
     }
 
     function openDayModal(dateStr) {
-        if(appData.jobs.length === 0) return alert("請先到「工作設定」新增至少一份工作。");
         document.getElementById('day-modal').style.display = 'flex';
-        document.getElementById('modal-date-title').innerText = `編輯紀錄：${dateStr}`;
+        document.getElementById('modal-date-title').innerText = `日期詳情：${dateStr}`;
         document.getElementById('record-date').value = dateStr;
+        
+        // 載入獨立當日記事
+        document.getElementById('day-general-note').value = (appData.dayNotes && appData.dayNotes[dateStr]) ? appData.dayNotes[dateStr] : '';
+
+        // 載入工作排班欄位
+        if (appData.jobs.length === 0) {
+            document.getElementById('no-job-warning').style.display = 'block';
+            document.getElementById('job-record-fields').style.display = 'none';
+            return;
+        } else {
+            document.getElementById('no-job-warning').style.display = 'none';
+            document.getElementById('job-record-fields').style.display = 'block';
+        }
         
         const existingRec = (appData.records[dateStr] || [])[0]; 
         if(existingRec) {
@@ -603,6 +676,52 @@
             document.getElementById('record-allowance').value = '0';
             document.getElementById('record-note').value = '';
         }
+    }
+
+    // 切換下拉選單工作時，自動載入當日該工作的紀錄（若當日有多份工）
+    function onRecordJobChange() {
+        const dateStr = document.getElementById('record-date').value;
+        const jobId = document.getElementById('record-job').value;
+        const existingRec = (appData.records[dateStr] || []).find(r => r.jobId === jobId);
+        if (existingRec) {
+            document.getElementById('record-start').value = existingRec.start;
+            document.getElementById('record-end').value = existingRec.end;
+            document.getElementById('record-allowance').value = existingRec.allowance || 0;
+            document.getElementById('record-note').value = existingRec.note || '';
+        } else {
+            document.getElementById('record-start').value = '09:00';
+            document.getElementById('record-end').value = '18:00';
+            document.getElementById('record-allowance').value = '0';
+            document.getElementById('record-note').value = '';
+        }
+    }
+
+    // 儲存獨立當日記事
+    function saveDayNote() {
+        const date = document.getElementById('record-date').value;
+        const noteText = document.getElementById('day-general-note').value.trim();
+        if (!appData.dayNotes) appData.dayNotes = {};
+        
+        if (noteText) {
+            appData.dayNotes[date] = noteText;
+        } else {
+            delete appData.dayNotes[date];
+        }
+        saveToLocal();
+        closeModal('day-modal');
+        renderCalendar();
+    }
+
+    // 清除獨立當日記事
+    function deleteDayNote() {
+        const date = document.getElementById('record-date').value;
+        if (appData.dayNotes && appData.dayNotes[date]) {
+            delete appData.dayNotes[date];
+            saveToLocal();
+        }
+        document.getElementById('day-general-note').value = '';
+        closeModal('day-modal');
+        renderCalendar();
     }
 
     function saveRecord() {
@@ -851,6 +970,7 @@
         reader.onload = function(e) {
             try {
                 appData = JSON.parse(e.target.result);
+                ensureDataStructure();
                 saveToLocal();
                 enterApp();
             } catch(err) {
