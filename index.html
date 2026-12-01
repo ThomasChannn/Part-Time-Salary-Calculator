@@ -45,6 +45,7 @@
         h1, h2, h3 { color: var(--primary); }
         button { background: var(--primary); color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 14px; margin: 5px 0; }
         button:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
         input, select { padding: 10px; margin: 5px 0 15px 0; border: 1px solid var(--border-color); border-radius: 4px; width: 100%; box-sizing: border-box; background: var(--input-bg); color: var(--text); color-scheme: light dark; font-size: 16px; }
         hr { border: 0; border-top: 1px solid var(--border-color); margin: 20px 0; }
         
@@ -53,8 +54,8 @@
         .tab-content.active { display: block; }
         
         /* Mobile-friendly Tabs */
-        .tabs { display: flex; border-bottom: 2px solid var(--primary); margin-bottom: 20px; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
-        .tab-btn { background: none; color: var(--text); border-radius: 5px 5px 0 0; margin: 0; border: 1px solid transparent; flex: 0 0 auto; padding: 12px 15px; }
+        .tabs { display: flex; border-bottom: 2px solid var(--primary); margin-bottom: 20px; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; gap: 4px; }
+        .tab-btn { background: none; color: var(--text); border-radius: 5px 5px 0 0; margin: 0; border: 1px solid transparent; flex: 0 0 auto; padding: 12px 14px; }
         .tab-btn.active { background: var(--primary); color: white; }
         .tabs::-webkit-scrollbar { height: 4px; }
         .tabs::-webkit-scrollbar-thumb { background-color: var(--primary); border-radius: 4px; }
@@ -132,13 +133,19 @@
             <h1>兼職工資計算機</h1>
             <button class="theme-toggle" onclick="toggleDarkMode()" id="theme-btn-start">🌙 黑夜模式</button>
         </div>
-        <p>系統已偵測到本地紀錄，或你可以選擇以下動作：</p>
-        <button onclick="startNew()" style="width: 100%; padding: 12px;">開新計算表 (清除舊資料)</button>
+        <p>請選擇資料來源：</p>
+        
+        <!-- 1. 本地舊資料 -->
+        <button onclick="loadFromLocal()" id="btn-load-local" style="display:none; background-color: #2196F3; font-size: 16px; padding: 15px; width: 100%; margin-bottom: 10px;">👉 繼續使用本地儲存的資料</button>
+        
+        <!-- 2. 從 Google Drive 載入（適合新裝置 / 電腦首次同步） -->
+        <button onclick="syncFromDrive(true)" id="btn-load-drive-start" style="background-color: #0F9D58; font-size: 16px; padding: 15px; width: 100%; margin-bottom: 15px;">☁️ 從 Google Drive 載入最新資料</button>
+        
+        <hr>
+        <button onclick="startNew()" style="width: 100%; padding: 12px; background-color: #777;">開新計算表 (清除本地資料)</button>
         <br><br>
-        <label>上載已有資料 (JSON):</label>
+        <label>或手動上載備份檔 (JSON):</label>
         <input type="file" id="upload-json" accept=".json" onchange="uploadData(event)">
-        <br><br>
-        <button onclick="loadFromLocal()" id="btn-load-local" style="display:none; background-color: #2196F3; font-size: 16px; padding: 15px; width: 100%;">👉 繼續使用本地儲存的資料</button>
     </div>
 
     <!-- 主程式畫面 -->
@@ -149,23 +156,24 @@
         </div>
         
         <div class="tabs">
-            <button class="tab-btn active" onclick="switchTab('tab-calendar')">月曆排班</button>
-            <button class="tab-btn" onclick="switchTab('tab-jobs')">工作設定</button>
-            <button class="tab-btn" onclick="switchTab('tab-summary')">當月結算</button>
-            <button class="tab-btn" onclick="exportData()" style="background-color: #ff9800; color: white;">下載資料</button>
+            <button class="tab-btn active" onclick="switchTab('tab-calendar', this)">月曆排班</button>
+            <button class="tab-btn" onclick="switchTab('tab-jobs', this)">工作設定</button>
+            <button class="tab-btn" onclick="switchTab('tab-summary', this)">當月結算</button>
+            <!-- 新增：Google Drive 手動同步按鈕 -->
+            <button class="tab-btn" id="btn-upload-drive" onclick="syncToDrive()" style="background-color: #0F9D58; color: white;">☁️ 上傳至 Drive</button>
+            <button class="tab-btn" id="btn-download-drive" onclick="syncFromDrive(false)" style="background-color: #2196F3; color: white;">📥 從 Drive 同步</button>
+            <button class="tab-btn" onclick="exportData()" style="background-color: #ff9800; color: white;">匯出 JSON</button>
         </div>
 
         <!-- 月曆分頁 -->
         <div id="tab-calendar" class="tab-content active">
             <div class="calendar-header">
                 <button onclick="changeMonth(-1)">&#9664; 上個月</button>
-                <h3 id="current-month-display" style="margin:0;">2023年 10月</h3>
+                <h3 id="current-month-display" style="margin:0;">2026年 12月</h3>
                 <button onclick="changeMonth(1)">下個月 &#9654;</button>
             </div>
             <button onclick="openBatchModal()" style="margin-bottom: 15px; background-color: #9c27b0; width: 100%;">+ 批量指定日子加入工作</button>
-            <div class="calendar-grid" id="calendar-grid">
-                <!-- Javascript 生成日曆 -->
-            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
         </div>
 
         <!-- 工作設定分頁 -->
@@ -176,7 +184,7 @@
             <h3>新增 / 編輯工作</h3>
             <input type="hidden" id="job-id">
             <label>工作名稱:</label>
-            <input type="text" id="job-name" placeholder="例如：餐廳侍應">
+            <input type="text" id="job-name" placeholder="例如：機場輪椅助理">
             <label>時薪 ($):</label>
             <input type="number" id="job-rate" placeholder="50">
             <label>代表顏色:</label>
@@ -207,9 +215,7 @@
                             <th>預計工資 ($)</th>
                         </tr>
                     </thead>
-                    <tbody id="summary-tbody">
-                        <!-- Javascript 生成 -->
-                    </tbody>
+                    <tbody id="summary-tbody"></tbody>
                 </table>
             </div>
             <h2 style="text-align: right; margin-top: 20px;">當月總薪金: $<span id="total-salary">0</span></h2>
@@ -253,14 +259,12 @@
         <label>選擇工作:</label>
         <select id="batch-job"></select>
         
-        <!-- 新增：指定日子選擇器 -->
         <label style="display:block; margin-top:10px;">選擇指定日子 (可加入多日):</label>
         <div style="display:flex; gap:10px; align-items:center;">
             <input type="date" id="batch-single-date" style="flex:1; margin:0;">
             <button onclick="addDateToBatch()" style="margin:0; white-space:nowrap;">+ 加入日子</button>
         </div>
         
-        <!-- 顯示已選日子的容器 -->
         <div id="batch-dates-container" style="display:flex; flex-wrap:wrap; gap:8px; margin:15px 0; min-height: 40px; padding: 12px; border: 1px dashed var(--border-color); border-radius: 5px; background: var(--container-bg);">
             <span style="color:var(--dim-text); font-size:13px; margin:auto;">尚未加入日子</span>
         </div>
@@ -284,7 +288,13 @@
 </div>
 
 <script>
-    // 核心資料結構
+    // ==========================================
+    // 👇 只需要修改呢兩行！貼上你第一步嘅網址同密碼
+    // ==========================================
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxI9Qi6FiDG6wLeNVIGwY_MWPKFT_vlMHxaNupTwsKP-5C_ZCZ5U2RRqesTOAug9tb2/exec";
+    const SECRET_KEY = "thomasPT";
+    // ==========================================
+
     let appData = {
         sheetName: "我的兼職計算表",
         jobs: [], 
@@ -292,21 +302,73 @@
     };
     
     let currentDate = new Date();
-    
-    // 儲存批量選擇的日子
     let selectedBatchDates = [];
 
-    // 初始化：檢查 LocalStorage 及 黑夜模式
     window.onload = () => {
         if (localStorage.getItem('partTimeData')) {
-            document.getElementById('btn-load-local').style.display = 'inline-block';
+            document.getElementById('btn-load-local').style.display = 'block';
         }
-        
         if (localStorage.getItem('darkMode') === 'true') {
             document.body.classList.add('dark-theme');
             updateThemeButtons(true);
         }
     };
+
+    // --- Google Drive 雲端同步功能 ---
+    async function syncToDrive() {
+        if (!GAS_URL.startsWith("http")) return alert("請先喺程式碼填入正確嘅 GAS_URL！");
+        const btn = document.getElementById('btn-upload-drive');
+        const origText = btn.innerText;
+        btn.innerText = "⏳ 上傳中...";
+        btn.disabled = true;
+
+        try {
+            const url = `${GAS_URL}?key=${encodeURIComponent(SECRET_KEY)}`;
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(appData)
+            });
+            const result = await res.json();
+            if (result.error) throw new Error(result.error);
+            alert("✅ 已成功上傳並覆蓋 Google Drive 紀錄！");
+        } catch (err) {
+            alert("❌ 上傳失敗：" + err.message);
+        } finally {
+            btn.innerText = origText;
+            btn.disabled = false;
+        }
+    }
+
+    async function syncFromDrive(isFromStartScreen) {
+        if (!GAS_URL.startsWith("http")) return alert("請先喺程式碼填入正確嘅 GAS_URL！");
+        if (!isFromStartScreen && !confirm("確定要從 Google Drive 下載資料嗎？這將會覆蓋此裝置目前的本地紀錄。")) {
+            return;
+        }
+
+        const btn = isFromStartScreen ? document.getElementById('btn-load-drive-start') : document.getElementById('btn-download-drive');
+        const origText = btn.innerText;
+        btn.innerText = "⏳ 下載中...";
+        btn.disabled = true;
+
+        try {
+            const url = `${GAS_URL}?key=${encodeURIComponent(SECRET_KEY)}`;
+            const res = await fetch(url);
+            const cloudData = await res.json();
+            if (cloudData.error) throw new Error(cloudData.error);
+            
+            appData = cloudData;
+            saveToLocal();
+            if (isFromStartScreen) enterApp();
+            else updateUI();
+            alert("✅ 已成功從 Google Drive 載入最新資料！");
+        } catch (err) {
+            alert("❌ 下載失敗：" + err.message);
+        } finally {
+            btn.innerText = origText;
+            btn.disabled = false;
+        }
+    }
 
     function updateThemeButtons(isDark) {
         const text = isDark ? "☀️ 白天模式" : "🌙 黑夜模式";
@@ -350,11 +412,11 @@
         updateUI();
     }
 
-    function switchTab(tabId) {
+    function switchTab(tabId, btnEl) {
         document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
         document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
         document.getElementById(tabId).classList.add('active');
-        event.target.classList.add('active');
+        if (btnEl) btnEl.classList.add('active');
         
         if(tabId === 'tab-summary') generateSummary();
         if(tabId === 'tab-calendar') renderCalendar();
@@ -364,6 +426,9 @@
         renderJobs();
         renderCalendar();
         populateJobSelects();
+        if (document.getElementById('tab-summary').classList.contains('active')) {
+            generateSummary();
+        }
     }
 
     // --- 工作設定邏輯 ---
@@ -416,7 +481,6 @@
         document.getElementById('job-rate').value = job.rate;
         document.getElementById('job-color').value = job.color;
         document.getElementById('job-meal-deduct').value = job.mealDeduct;
-        
         document.getElementById('job-name').scrollIntoView({ behavior: 'smooth' });
     }
 
@@ -546,12 +610,8 @@
     function openBatchModal() {
         if(appData.jobs.length === 0) return alert("請先新增工作。");
         document.getElementById('batch-modal').style.display = 'flex';
-        
-        // 重置已選日子陣列與畫面
         selectedBatchDates = [];
         renderBatchDates();
-        
-        // 預設日期輸入框為今天
         const today = new Date();
         document.getElementById('batch-single-date').value = today.toISOString().split('T')[0];
     }
@@ -559,10 +619,9 @@
     function addDateToBatch() {
         const d = document.getElementById('batch-single-date').value;
         if(!d) return alert("請先選擇日期");
-        
         if(!selectedBatchDates.includes(d)) {
             selectedBatchDates.push(d);
-            selectedBatchDates.sort(); // 保持日期按先後排序
+            selectedBatchDates.sort();
             renderBatchDates();
         }
     }
@@ -578,7 +637,6 @@
             container.innerHTML = '<span style="color:var(--dim-text); font-size:13px; margin:auto;">尚未加入日子</span>';
             return;
         }
-        
         container.innerHTML = selectedBatchDates.map(d => 
             `<span style="background:var(--primary); color:white; padding:6px 12px; border-radius:15px; font-size:13px; display:flex; align-items:center; gap:8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
                 ${d} 
@@ -598,14 +656,12 @@
         if(!jobId) return alert("請選擇工作");
 
         let addedCount = 0;
-
         selectedBatchDates.forEach(dStr => {
             if(!appData.records[dStr]) appData.records[dStr] = [];
             const idx = appData.records[dStr].findIndex(r => r.jobId === jobId);
             const newRec = { jobId, start, end, allowance };
             if(idx > -1) appData.records[dStr][idx] = newRec;
             else appData.records[dStr].push(newRec);
-            
             addedCount++;
         });
 
@@ -622,7 +678,7 @@
         const s = start.split(':'); const e = end.split(':');
         const sTime = new Date(2000,0,1, s[0], s[1]);
         let eTime = new Date(2000,0,1, e[0], e[1]);
-        if(eTime < sTime) eTime.setDate(eTime.getDate() + 1); // 跨夜
+        if(eTime < sTime) eTime.setDate(eTime.getDate() + 1);
         return (eTime - sTime) / (1000 * 60 * 60);
     }
 
@@ -653,7 +709,7 @@
                         summary[rec.jobId].salary += dailySalary;
                         
                         summary[rec.jobId].details.push({
-                            date: date.substring(5), // 隱藏年份省空間
+                            date: date.substring(5),
                             start: rec.start,
                             end: rec.end,
                             hours: hours,
@@ -725,23 +781,19 @@
         row.style.display = (row.style.display === 'none') ? 'table-row' : 'none';
     }
 
+    // 手機與電腦通用的匯出功能
     function exportData() {
         const jsonStr = JSON.stringify(appData, null, 2);
         const fileName = `兼職紀錄_${new Date().toISOString().slice(0, 10)}.json`;
-    
-        // 方法 A：優先使用手機支援度最高嘅 Web Share API（iOS / Android 原生分享選單）
+
         if (navigator.canShare && navigator.share) {
             const file = new File([jsonStr], fileName, { type: "application/json" });
             if (navigator.canShare({ files: [file] })) {
-                navigator.share({
-                    files: [file],
-                    title: '兼職工資紀錄備份'
-                }).catch(err => console.log('取消分享或失敗:', err));
+                navigator.share({ files: [file], title: '兼職工資紀錄備份' }).catch(() => {});
                 return;
             }
         }
-    
-        // 方法 B：標準 Blob 下載（比原本嘅 data: URI 支援更多手機瀏覽器）
+
         const blob = new Blob([jsonStr], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -749,8 +801,6 @@
         a.download = fileName;
         document.body.appendChild(a);
         a.click();
-        
-        // 清理記憶體
         setTimeout(() => {
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
