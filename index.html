@@ -315,6 +315,17 @@
             .replace(/'/g, "&#039;");
     }
 
+    function getContrastTextColor(hexColor) {
+        if (!hexColor || !hexColor.startsWith('#')) return '#ffffff';
+        const hex = hexColor.replace('#', '');
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        // 標準 YIQ 亮度公式
+        const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+        return (yiq >= 145) ? '#1a1a1a' : '#ffffff';
+    }
+    
     window.onload = () => {
         if (localStorage.getItem('partTimeData')) {
             document.getElementById('btn-load-local').style.display = 'block';
@@ -552,12 +563,20 @@
             
             records.forEach((rec) => {
                 const job = appData.jobs.find(j => j.id === rec.jobId);
-                const color = job ? job.color : '#999';
+                const color = job ? job.color : '#999999';
                 const name = job ? job.name : '(已刪除)';
+                
+                // 自動計算最適合嘅字體顏色
+                const textColor = getContrastTextColor(color);
+                const isDarkText = (textColor === '#1a1a1a');
+                const shadowStyle = isDarkText ? 'none' : '1px 1px 2px rgba(0,0,0,0.5)';
+                const borderStyle = isDarkText ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.45)';
+
                 const noteHtml = (rec.note && rec.note.trim()) 
-                    ? `<span class="badge-note">📝 ${escapeHTML(rec.note.trim())}</span>` 
+                    ? `<span class="badge-note" style="border-top-color:${borderStyle};">📝 ${escapeHTML(rec.note.trim())}</span>` 
                     : '';
-                html += `<span class="work-badge" style="background:${color}">${escapeHTML(name)}<br>${rec.start}-${rec.end}${noteHtml}</span>`;
+                    
+                html += `<span class="work-badge" style="background:${color}; color:${textColor}; text-shadow:${shadowStyle};">${escapeHTML(name)}<br>${rec.start}-${rec.end}${noteHtml}</span>`;
             });
             
             html += `</div>`;
