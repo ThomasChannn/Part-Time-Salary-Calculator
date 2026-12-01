@@ -1,2 +1,2 @@
 # Part-Time-Salary-Calculator
-https://parttime-calculator.netfify.app/
+https://parttime-calculator.netlify.app/
