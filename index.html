@@ -726,11 +726,35 @@
     }
 
     function exportData() {
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData));
-        const dlAnchorElem = document.createElement('a');
-        dlAnchorElem.setAttribute("href", dataStr);
-        dlAnchorElem.setAttribute("download", `兼職紀錄_${new Date().getTime()}.json`);
-        dlAnchorElem.click();
+        const jsonStr = JSON.stringify(appData, null, 2);
+        const fileName = `兼職紀錄_${new Date().toISOString().slice(0, 10)}.json`;
+    
+        // 方法 A：優先使用手機支援度最高嘅 Web Share API（iOS / Android 原生分享選單）
+        if (navigator.canShare && navigator.share) {
+            const file = new File([jsonStr], fileName, { type: "application/json" });
+            if (navigator.canShare({ files: [file] })) {
+                navigator.share({
+                    files: [file],
+                    title: '兼職工資紀錄備份'
+                }).catch(err => console.log('取消分享或失敗:', err));
+                return;
+            }
+        }
+    
+        // 方法 B：標準 Blob 下載（比原本嘅 data: URI 支援更多手機瀏覽器）
+        const blob = new Blob([jsonStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        
+        // 清理記憶體
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 100);
     }
 
     function uploadData(event) {
