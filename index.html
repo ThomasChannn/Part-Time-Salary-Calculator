@@ -74,7 +74,8 @@
         .today-cell { border: 2px solid var(--primary) !important; background-color: var(--today-bg) !important; }
         .today-date { background-color: var(--primary); color: white !important; border-radius: 50%; width: 24px; height: 24px; line-height: 24px; text-align: center; }
 
-        .work-badge { padding: 4px; border-radius: 3px; font-size: 12px; color: white; margin-bottom: 3px; display: block; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); line-height: 1.2; word-break: break-all; }
+        .work-badge { padding: 4px; border-radius: 3px; font-size: 12px; color: white; margin-bottom: 3px; display: block; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); line-height: 1.25; word-break: break-word; }
+        .badge-note { display: block; font-size: 11px; margin-top: 2px; padding-top: 2px; border-top: 1px dashed rgba(255,255,255,0.45); opacity: 0.95; }
         
         /* Modals */
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 100; padding: 15px; box-sizing: border-box; }
@@ -112,10 +113,11 @@
             .theme-toggle { width: 100%; padding: 12px; }
             .calendar-grid { gap: 2px; }
             .day-name { padding: 5px 0; font-size: 12px; }
-            .day-cell { min-height: 70px; padding: 2px; }
+            .day-cell { min-height: 75px; padding: 2px; }
             .day-date { font-size: 12px; margin-bottom: 2px; }
             .today-date { width: 20px; height: 20px; line-height: 20px; }
             .work-badge { font-size: 10px; padding: 2px; transform: scale(0.95); transform-origin: left top; margin-bottom: 1px; }
+            .badge-note { font-size: 9px; }
             .job-item { flex-direction: column; align-items: flex-start; }
             .job-item > div:last-child { width: 100%; display: flex; gap: 5px; }
             .job-item > div:last-child button { flex: 1; margin: 0; }
@@ -135,10 +137,7 @@
         </div>
         <p>請選擇資料來源：</p>
         
-        <!-- 1. 本地舊資料 -->
         <button onclick="loadFromLocal()" id="btn-load-local" style="display:none; background-color: #2196F3; font-size: 16px; padding: 15px; width: 100%; margin-bottom: 10px;">👉 繼續使用本地儲存的資料</button>
-        
-        <!-- 2. 從 Google Drive 載入（適合新裝置 / 電腦首次同步） -->
         <button onclick="syncFromDrive(true)" id="btn-load-drive-start" style="background-color: #0F9D58; font-size: 16px; padding: 15px; width: 100%; margin-bottom: 15px;">☁️ 從 Google Drive 載入最新資料</button>
         
         <hr>
@@ -159,7 +158,6 @@
             <button class="tab-btn active" onclick="switchTab('tab-calendar', this)">月曆排班</button>
             <button class="tab-btn" onclick="switchTab('tab-jobs', this)">工作設定</button>
             <button class="tab-btn" onclick="switchTab('tab-summary', this)">當月結算</button>
-            <!-- 新增：Google Drive 手動同步按鈕 -->
             <button class="tab-btn" id="btn-upload-drive" onclick="syncToDrive()" style="background-color: #0F9D58; color: white;">☁️ 上傳至 Drive</button>
             <button class="tab-btn" id="btn-download-drive" onclick="syncFromDrive(false)" style="background-color: #2196F3; color: white;">📥 從 Drive 同步</button>
             <button class="tab-btn" onclick="exportData()" style="background-color: #ff9800; color: white;">匯出 JSON</button>
@@ -241,6 +239,9 @@
         
         <label>特別津貼 ($):</label>
         <input type="number" id="record-allowance" value="0">
+
+        <label>備註 (顯示於月曆，選填):</label>
+        <input type="text" id="record-note" placeholder="例如：T1 / 夜更 / 頂更">
         
         <div class="flex-buttons" style="margin-top: 10px;">
             <button onclick="saveRecord()">儲存</button>
@@ -282,18 +283,17 @@
         
         <label>特別津貼 ($):</label>
         <input type="number" id="batch-allowance" value="0">
+
+        <label>備註 (顯示於月曆，選填):</label>
+        <input type="text" id="batch-note" placeholder="例如：T1 / 夜更">
         
         <button onclick="saveBatchRecords()" style="margin-top: 10px; width: 100%;">套用至所選日子</button>
     </div>
 </div>
 
 <script>
-    // ==========================================
-    // 👇 只需要修改呢兩行！貼上你第一步嘅網址同密碼
-    // ==========================================
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxI9Qi6FiDG6wLeNVIGwY_MWPKFT_vlMHxaNupTwsKP-5C_ZCZ5U2RRqesTOAug9tb2/exec";
     const SECRET_KEY = "thomasPT";
-    // ==========================================
 
     let appData = {
         sheetName: "我的兼職計算表",
@@ -303,6 +303,17 @@
     
     let currentDate = new Date();
     let selectedBatchDates = [];
+
+    // 防止輸入特殊符號影響 HTML 顯示
+    function escapeHTML(str) {
+        if (!str) return "";
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
 
     window.onload = () => {
         if (localStorage.getItem('partTimeData')) {
@@ -316,7 +327,6 @@
 
     // --- Google Drive 雲端同步功能 ---
     async function syncToDrive() {
-        if (!GAS_URL.startsWith("http")) return alert("請先喺程式碼填入正確嘅 GAS_URL！");
         const btn = document.getElementById('btn-upload-drive');
         const origText = btn.innerText;
         btn.innerText = "⏳ 上傳中...";
@@ -341,7 +351,6 @@
     }
 
     async function syncFromDrive(isFromStartScreen) {
-        if (!GAS_URL.startsWith("http")) return alert("請先喺程式碼填入正確嘅 GAS_URL！");
         if (!isFromStartScreen && !confirm("確定要從 Google Drive 下載資料嗎？這將會覆蓋此裝置目前的本地紀錄。")) {
             return;
         }
@@ -461,7 +470,7 @@
             li.innerHTML = `
                 <div>
                     <span class="color-box" style="background:${job.color}"></span>
-                    <strong>${job.name}</strong> ($${job.rate}/hr)<br>
+                    <strong>${escapeHTML(job.name)}</strong> ($${job.rate}/hr)<br>
                     <span style="font-size:13px; color:var(--dim-text);">扣飯鐘: ${job.mealDeduct} hr</span>
                 </div>
                 <div>
@@ -501,7 +510,7 @@
     }
 
     function populateJobSelects() {
-        const opts = appData.jobs.map(j => `<option value="${j.id}">${j.name}</option>`).join('');
+        const opts = appData.jobs.map(j => `<option value="${j.id}">${escapeHTML(j.name)}</option>`).join('');
         document.getElementById('record-job').innerHTML = opts || '<option value="">請先新增工作</option>';
         document.getElementById('batch-job').innerHTML = opts || '<option value="">請先新增工作</option>';
     }
@@ -545,7 +554,10 @@
                 const job = appData.jobs.find(j => j.id === rec.jobId);
                 const color = job ? job.color : '#999';
                 const name = job ? job.name : '(已刪除)';
-                html += `<span class="work-badge" style="background:${color}">${name} <br> ${rec.start}-${rec.end}</span>`;
+                const noteHtml = (rec.note && rec.note.trim()) 
+                    ? `<span class="badge-note">📝 ${escapeHTML(rec.note.trim())}</span>` 
+                    : '';
+                html += `<span class="work-badge" style="background:${color}">${escapeHTML(name)}<br>${rec.start}-${rec.end}${noteHtml}</span>`;
             });
             
             html += `</div>`;
@@ -565,10 +577,12 @@
             document.getElementById('record-start').value = existingRec.start;
             document.getElementById('record-end').value = existingRec.end;
             document.getElementById('record-allowance').value = existingRec.allowance || 0;
+            document.getElementById('record-note').value = existingRec.note || '';
         } else {
             document.getElementById('record-start').value = '09:00';
             document.getElementById('record-end').value = '18:00';
             document.getElementById('record-allowance').value = '0';
+            document.getElementById('record-note').value = '';
         }
     }
 
@@ -578,6 +592,7 @@
         const start = document.getElementById('record-start').value;
         const end = document.getElementById('record-end').value;
         const allowance = parseFloat(document.getElementById('record-allowance').value) || 0;
+        const note = document.getElementById('record-note').value.trim();
         
         if(!start || !end) return alert("請填寫時間");
         if(!jobId) return alert("請選擇工作");
@@ -585,7 +600,7 @@
         if(!appData.records[date]) appData.records[date] = [];
         
         const idx = appData.records[date].findIndex(r => r.jobId === jobId);
-        const newRec = { jobId, start, end, allowance };
+        const newRec = { jobId, start, end, allowance, note };
         if(idx > -1) appData.records[date][idx] = newRec;
         else appData.records[date].push(newRec);
         
@@ -612,6 +627,7 @@
         document.getElementById('batch-modal').style.display = 'flex';
         selectedBatchDates = [];
         renderBatchDates();
+        document.getElementById('batch-note').value = '';
         const today = new Date();
         document.getElementById('batch-single-date').value = today.toISOString().split('T')[0];
     }
@@ -650,6 +666,7 @@
         const start = document.getElementById('batch-start').value;
         const end = document.getElementById('batch-end').value;
         const allowance = parseFloat(document.getElementById('batch-allowance').value) || 0;
+        const note = document.getElementById('batch-note').value.trim();
 
         if(selectedBatchDates.length === 0) return alert("請至少加入一天的指定日子");
         if(!start || !end) return alert("請填滿時間欄位");
@@ -659,7 +676,7 @@
         selectedBatchDates.forEach(dStr => {
             if(!appData.records[dStr]) appData.records[dStr] = [];
             const idx = appData.records[dStr].findIndex(r => r.jobId === jobId);
-            const newRec = { jobId, start, end, allowance };
+            const newRec = { jobId, start, end, allowance, note };
             if(idx > -1) appData.records[dStr][idx] = newRec;
             else appData.records[dStr].push(newRec);
             addedCount++;
@@ -714,7 +731,8 @@
                             end: rec.end,
                             hours: hours,
                             allowance: rec.allowance,
-                            dailySalary: dailySalary
+                            dailySalary: dailySalary,
+                            note: rec.note || ''
                         });
                     }
                 });
@@ -733,7 +751,7 @@
                 const detailsHTML = s.details.map(d => `
                     <tr>
                         <td>${d.date}</td>
-                        <td>${d.start}-${d.end}</td>
+                        <td>${d.start}-${d.end}${d.note ? `<br><span style="font-size:11px; color:var(--dim-text);">📝 ${escapeHTML(d.note)}</span>` : ''}</td>
                         <td>${d.hours.toFixed(1)}h</td>
                         <td>$${d.allowance}</td>
                         <td><strong>$${d.dailySalary.toFixed(1)}</strong></td>
@@ -743,7 +761,7 @@
                 tbody.innerHTML += `
                     <tr class="clickable-row" onclick="toggleDetails('detail-${id}')">
                         <td>
-                            <strong>${s.name}</strong> 
+                            <strong>${escapeHTML(s.name)}</strong> 
                             <span class="expand-hint">▼ 展開</span>
                         </td>
                         <td>${s.totalHours.toFixed(1)}</td>
@@ -757,7 +775,7 @@
                                     <thead>
                                         <tr>
                                             <th>日期</th>
-                                            <th>時間</th>
+                                            <th>時間 / 備註</th>
                                             <th>時數</th>
                                             <th>津貼</th>
                                             <th>工資</th>
